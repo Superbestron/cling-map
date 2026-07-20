@@ -3,22 +3,95 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="A little corner of the internet for friends." />
-    <title>Good Times</title>
+    <meta name="description" content="A shared map of places to remember and explore together." />
+    <title>Our Places</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=DM+Mono&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    <main>
-      <p class="eyebrow">EST. 2026 · EVERYONE'S INVITED</p>
-      <h1>A tiny place<br />for good times.</h1>
-      <p class="intro">Just a friendly corner of the internet. Come back anytime.</p>
-      <button id="hello-button" type="button">Say hello <span aria-hidden="true">↗</span></button>
-      <p id="message" class="message" aria-live="polite"></p>
+    <main class="app-shell">
+      <aside class="sidebar">
+        <header class="brand">
+          <p class="eyebrow">OUR LITTLE ATLAS</p>
+          <h1>Places, <em>together.</em></h1>
+          <p class="subtitle">Every good meal, long walk, and someday plan.</p>
+        </header>
+
+        <section class="stats" aria-label="Place statistics">
+          <div><strong id="visited-count">0</strong><span>visited</span></div>
+          <div><strong id="wishlist-count">0</strong><span>to go</span></div>
+          <div><strong id="countries-count">1</strong><span>countries</span></div>
+        </section>
+
+        <div class="toolbar">
+          <label class="search-wrap" for="search"><span>⌕</span><input id="search" type="search" placeholder="Search your places" /></label>
+          <button id="add-place" class="add-button"><span>+</span> Add place</button>
+        </div>
+
+        <nav class="filters" aria-label="Filter places">
+          <button class="filter active" data-filter="all">All <span id="all-count">0</span></button>
+          <button class="filter" data-filter="visited"><i class="dot visited"></i> Been <span id="been-count">0</span></button>
+          <button class="filter" data-filter="wishlist"><i class="dot wishlist"></i> Want to go <span id="want-count">0</span></button>
+        </nav>
+        <div id="category-filters" class="category-filters" aria-label="Filter by category"></div>
+
+        <section class="places-section">
+          <div class="section-heading"><h2>Your map</h2><button id="locate-me" title="Center on Singapore" aria-label="Center on Singapore">⌖</button></div>
+          <div id="places-list" class="places-list"></div>
+        </section>
+
+        <footer class="sidebar-footer"><span id="connection-state">Demo mode · saved on this device</span><button id="setup-button">Set up sharing</button></footer>
+      </aside>
+
+      <section class="map-area" aria-label="Map of your places">
+        <div id="map"></div>
+        <div class="map-note"><i class="dot visited"></i> Been here <i class="dot wishlist"></i> On our list</div>
+      </section>
     </main>
-    <footer>MADE WITH A LITTLE JOY</footer>
+
+    <dialog id="place-dialog" class="dialog">
+      <form id="place-form">
+        <div class="dialog-title"><div><p class="eyebrow" id="dialog-eyebrow">NEW MEMORY</p><h2 id="dialog-heading">Add a place</h2></div><button class="icon-button" type="button" data-close aria-label="Close">×</button></div>
+        <label>Find a place
+          <div class="place-search-wrap">
+            <input id="place-search" type="search" placeholder="Search for a café, park, museum…" autocomplete="off" />
+            <div id="place-suggestions" class="place-suggestions" role="listbox" aria-label="Place suggestions"></div>
+          </div>
+        </label>
+        <input name="name" type="hidden" />
+        <input name="lat" type="hidden" value="1.3521" />
+        <input name="lng" type="hidden" value="103.8198" />
+        <div id="place-photos" class="place-photos" hidden></div>
+        <p id="place-summary" class="place-summary" hidden></p>
+        <div id="map-preview" class="map-preview" hidden></div>
+        <p id="place-hint" class="form-hint">Start typing and pick a suggestion — the pin lands automatically.</p>
+        <div class="form-grid"><label>Category<select name="category"><option>Food</option><option>Nature</option><option>Activity</option><option>Culture</option><option>Travel</option><option>Other</option><option value="__custom__">Custom…</option></select><input name="customCategory" placeholder="Name it yourself" maxlength="24" hidden /></label><label>Status<select name="status"><option value="wishlist">Want to go</option><option value="visited">Been here</option></select></label></div>
+        <label>Note <textarea name="note" placeholder="What made this place special?" maxlength="300"></textarea></label>
+        <div class="dialog-actions"><button type="button" class="text-button delete-button" id="delete-place" hidden>Delete</button><button type="button" class="text-button" data-close>Cancel</button><button class="save-button" type="submit">Save place</button></div>
+      </form>
+    </dialog>
+
+    <dialog id="setup-dialog" class="dialog setup-dialog">
+      <div class="dialog-title"><div><p class="eyebrow">MAKE IT SHARED</p><h2>Connect Supabase</h2></div><button class="icon-button" type="button" data-close aria-label="Close">×</button></div>
+      <p>Paste your project URL and publishable key after following the README. Your places will then sync between both of you.</p>
+      <form id="setup-form"><label>Supabase project URL<input required name="url" placeholder="https://your-project.supabase.co" /></label><label>Publishable / anon key<textarea required name="key" placeholder="eyJ..." rows="3"></textarea></label><div class="dialog-actions"><button class="save-button" type="submit">Connect shared map</button></div></form>
+    </dialog>
+
+    <dialog id="google-dialog" class="dialog setup-dialog">
+      <div class="dialog-title"><div><p class="eyebrow">ONE-TIME SETUP</p><h2>Add your Google Maps key</h2></div><button class="icon-button" type="button" data-close aria-label="Close">×</button></div>
+      <p>This site runs on Google Maps. Create a free key at <a href="https://console.cloud.google.com/google/maps-apis" target="_blank" rel="noreferrer">console.cloud.google.com</a>: make a project, enable <strong>Maps JavaScript API</strong> and <strong>Places API (New)</strong>, then copy the API key from Credentials.</p>
+      <form id="google-form"><label>API key<input required name="key" placeholder="AIza..." autocomplete="off" /></label><p id="google-hint" class="form-hint"></p><div class="dialog-actions"><button class="save-button" type="submit">Save key</button></div></form>
+    </dialog>
+
+    <dialog id="auth-dialog" class="dialog setup-dialog">
+      <div class="dialog-title"><div><p class="eyebrow">WELCOME TO YOUR MAP</p><h2>Sign in together</h2></div></div>
+      <p>Enter your email and we’ll send a secure sign-in link. Use either of your two invited email addresses.</p>
+      <form id="auth-form"><label>Email address<input required name="email" type="email" placeholder="you@example.com" /></label><p id="auth-status" class="form-hint" hidden></p><div class="dialog-actions"><button class="save-button" type="submit">Email me a link</button></div></form>
+    </dialog>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="script.js"></script>
   </body>
 </html>

@@ -1,3 +1,4 @@
+const accountDomain = 'gmail.com'; // usernames become <username>@gmail.com Supabase accounts
 const singapore = { lat: 1.3521, lng: 103.8198 };
 const samplePlaces = [
   { id: '1', name: 'Lau Pa Sat', category: 'Food', status: 'visited', lat: 1.2809, lng: 103.8504, note: 'Satay date under the lights.' },
@@ -73,7 +74,7 @@ async function loadPlaces() {
   if (!currentUser) { $('#connection-state').textContent = 'Shared map · sign in to see places'; $('#setup-button').textContent = 'Sign in'; if (!$('#auth-dialog').open) $('#auth-dialog').showModal(); return; }
   const { data, error } = await supabaseClient.from('places').select('*').order('created_at', { ascending: false });
   if (error) { alert(`Could not load shared places: ${error.message}`); return; }
-  places = data; $('#connection-state').textContent = `Shared map · ${currentUser.email}`; $('#setup-button').textContent = 'Sign out'; render();
+  places = data; $('#connection-state').textContent = `Shared map · signed in as ${(currentUser.email || '').split('@')[0]}`; $('#setup-button').textContent = 'Sign out'; render();
 }
 async function savePlace(place) {
   if (hasSupabase()) { const { data, error } = await supabaseClient.from('places').insert(place).select().single(); if (error) return alert(`Could not save place: ${error.message}`); places.unshift(data); }
@@ -376,27 +377,29 @@ $('#setup-form').addEventListener('submit', async (event) => { event.preventDefa
 $('#auth-form').addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;
-  const email = new FormData(form).get('email').trim();
+  const data = new FormData(form);
+  const username = data.get('username').trim().toLowerCase();
+  const password = data.get('password');
   const button = form.querySelector('.save-button');
   const status = $('#auth-status');
   button.disabled = true;
-  button.textContent = 'Sending…';
+  button.textContent = 'Signing in…';
   status.hidden = true;
 
-  const { error } = await supabaseClient.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.href } });
+  const { error } = await supabaseClient.auth.signInWithPassword({ email: `${username}@${accountDomain}`, password });
   button.disabled = false;
-  status.hidden = false;
   if (error) {
-    button.textContent = 'Email me a link';
+    button.textContent = 'Open our map';
+    status.hidden = false;
     status.className = 'form-hint auth-error';
-    status.textContent = `Could not send the link: ${error.message}`;
+    status.textContent = error.message === 'Invalid login credentials' ? 'Wrong username or password — try again.' : `Could not sign in: ${error.message}`;
     return;
   }
 
-  button.textContent = 'Send it again';
-  status.className = 'form-hint auth-success';
-  status.textContent = `✓ Email sent to ${email} — open your inbox and click the sign-in link. You can leave this page open; it signs in by itself.`;
-  $('#connection-state').textContent = 'Sign-in link sent · check your email';
+  form.reset();
+  button.textContent = 'Open our map';
+  $('#auth-dialog').close();
+  loadPlaces();
 });
 $('#google-form').addEventListener('submit', (event) => {
   event.preventDefault();

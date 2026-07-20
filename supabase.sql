@@ -17,14 +17,17 @@ create table public.places (
 
 alter table public.places enable row level security;
 
-create policy "Signed-in members can view places"
-  on public.places for select to authenticated using (true);
+-- Only this exact shared account can see or change the map. Its username part
+-- pairs with accountDomain in script.js (jan_tze + gmail.com).
+create policy "Only us can view places" on public.places for select to authenticated
+  using ((auth.jwt() ->> 'email') = '*@gmail.com');
 
-create policy "Signed-in members can add places"
-  on public.places for insert to authenticated with check (true);
+create policy "Only us can add places" on public.places for insert to authenticated
+  with check ((auth.jwt() ->> 'email') = '*@gmail.com');
 
-create policy "Signed-in members can update places"
-  on public.places for update to authenticated using (true) with check (true);
+create policy "Only us can update places" on public.places for update to authenticated
+  using ((auth.jwt() ->> 'email') = '*@gmail.com')
+  with check ((auth.jwt() ->> 'email') = '*@gmail.com');
 
-create policy "Signed-in members can delete places"
-  on public.places for delete to authenticated using (true);
+create policy "Only us can delete places" on public.places for delete to authenticated
+  using ((auth.jwt() ->> 'email') = '*@gmail.com');

@@ -1,4 +1,12 @@
 const accountDomain = 'gmail.com'; // usernames become <username>@gmail.com Supabase accounts
+// These are safe to publish: the Google key must be restricted to this site's
+// URLs in Google Cloud Console, and the Supabase publishable key only grants
+// what the row-level security policies allow.
+const embeddedConfig = {
+  googleKey: 'AIzaSyCZbQraDRa3uCIFYQpq-LH-KLrnk1lG-WE',
+  supabaseUrl: 'https://gscjbyhteaptrpauupvp.supabase.co',
+  supabaseKey: 'sb_publishable_jpOrR9IuAaZBU6KrhpiGzQ__IC-SvQG',
+};
 const singapore = { lat: 1.3521, lng: 103.8198 };
 const samplePlaces = [
   { id: '1', name: 'Lau Pa Sat', category: 'Food', status: 'visited', lat: 1.2809, lng: 103.8504, note: 'Satay date under the lights.' },
@@ -35,7 +43,8 @@ let selectedPhoto = '';
 let selectedAddress = '';
 let editingId = null;
 
-function hasSupabase() { return Boolean(stored('friends-site-supabase')); }
+const supabaseConfig = stored('friends-site-supabase') || (embeddedConfig.supabaseUrl ? { url: embeddedConfig.supabaseUrl, key: embeddedConfig.supabaseKey } : null);
+function hasSupabase() { return Boolean(supabaseConfig); }
 function markerContent(place) {
   const element = document.createElement('div');
   element.className = `place-marker marker-${place.status}`;
@@ -424,7 +433,7 @@ window.gm_authFailure = () => {
   $('#google-hint').textContent = 'Google rejected that key. Check it was copied fully and that “Maps JavaScript API” is enabled, then try again.';
   if (!$('#google-dialog').open) $('#google-dialog').showModal();
 };
-const googleKey = localStorage.getItem('friends-site-google-key');
+const googleKey = localStorage.getItem('friends-site-google-key') || embeddedConfig.googleKey;
 if (googleKey) {
   const script = document.createElement('script');
   script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(googleKey)}&v=weekly&libraries=marker,places&loading=async&callback=initGoogleMaps`;
@@ -434,9 +443,8 @@ if (googleKey) {
   $('#google-dialog').showModal();
 }
 
-const config = stored('friends-site-supabase');
-if (config) {
-  supabaseClient = window.supabase.createClient(config.url, config.key);
+if (supabaseConfig) {
+  supabaseClient = window.supabase.createClient(supabaseConfig.url, supabaseConfig.key);
   supabaseClient.auth.onAuthStateChange((_event, session) => {
     currentUser = session?.user || null;
     if (currentUser) {

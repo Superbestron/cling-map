@@ -47,4 +47,4 @@ with check ((auth.jwt() ->> 'email') in ('you@example.com', 'someone@example.com
 1. Push this repository to GitHub.
 2. In the repository, open **Settings → Pages**.
 3. Under **Build and deployment**, choose **Deploy from a branch**, then select `main` and `/ (root)`.
-4. GitHub gives you a public website link. Share that link with your girlfriend; she signs in with her allowed email address.
+4. GitHub gives you a public website link. Share that link with someone else; she signs in with her allowed email address.

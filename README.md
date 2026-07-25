@@ -29,17 +29,17 @@ Demo data is saved only in that browser until you connect Supabase.
 
 ### Keep the map just between you two
 
-Before inviting your girlfriend, apply the email-restricted policies below in Supabase, replacing the two addresses:
+Before inviting someone else, apply the email-restricted policies below in Supabase, replacing the two addresses:
 
 ```sql
 drop policy "Signed-in members can view places" on public.places;
 drop policy "Signed-in members can add places" on public.places;
 
 create policy "Only us can view places" on public.places for select to authenticated
-using ((auth.jwt() ->> 'email') in ('you@example.com', 'girlfriend@example.com'));
+using ((auth.jwt() ->> 'email') in ('you@example.com', 'someone@example.com'));
 
 create policy "Only us can add places" on public.places for insert to authenticated
-with check ((auth.jwt() ->> 'email') in ('you@example.com', 'girlfriend@example.com'));
+with check ((auth.jwt() ->> 'email') in ('you@example.com', 'someone@example.com'));
 ```
 
 ## Publish with GitHub Pages

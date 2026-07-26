@@ -38,7 +38,7 @@
         <div id="category-filters" class="category-filters" aria-label="Filter by category"></div>
 
         <section class="places-section">
-          <div class="section-heading"><h2>Your map</h2><button id="locate-me" title="Center on Singapore" aria-label="Center on Singapore">⌖</button></div>
+          <div class="section-heading"><h2>Your map</h2><div class="heading-actions"><button id="notif-button" class="notif-button" data-count="0" title="Recent changes" aria-label="Recent changes">🔔</button><button id="locate-me" title="Center on Singapore" aria-label="Center on Singapore">⌖</button></div></div>
           <div id="places-list" class="places-list"></div>
         </section>
 
@@ -71,6 +71,11 @@
         <label>Note <textarea name="note" placeholder="What made this place special?" maxlength="300"></textarea></label>
         <div class="dialog-actions"><button type="button" class="text-button delete-button" id="delete-place" hidden>Delete</button><button type="button" class="text-button" data-close>Cancel</button><button class="save-button" type="submit">Save place</button></div>
       </form>
+    </dialog>
+
+    <dialog id="notif-dialog" class="dialog notif-dialog">
+      <div class="dialog-title"><div><p class="eyebrow">WHAT'S NEW</p><h2>Recent changes</h2></div><button class="icon-button" type="button" data-close aria-label="Close">×</button></div>
+      <div id="notif-list" class="notif-list"></div>
     </dialog>
 
     <dialog id="setup-dialog" class="dialog setup-dialog">

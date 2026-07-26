@@ -1,6 +1,7 @@
 create table public.places (
   id uuid primary key default gen_random_uuid(),
   created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
   name text not null check (char_length(name) between 1 and 80),
   category text not null,
   status text not null check (status in ('visited', 'wishlist')),
@@ -14,6 +15,20 @@ create table public.places (
 -- Already ran an older version of this file? Add the new columns with:
 -- alter table public.places add column if not exists photo text not null default '';
 -- alter table public.places add column if not exists address text not null default '';
+-- alter table public.places add column if not exists updated_at timestamptz not null default now();
+-- update public.places set updated_at = created_at;   -- backfill so the feed shows real creation times
+
+-- Keep updated_at fresh automatically on every edit.
+create or replace function public.set_updated_at() returns trigger as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$ language plpgsql;
+
+drop trigger if exists places_set_updated_at on public.places;
+create trigger places_set_updated_at before update on public.places
+  for each row execute function public.set_updated_at();
 
 alter table public.places enable row level security;
 

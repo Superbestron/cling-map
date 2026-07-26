@@ -51,6 +51,47 @@ function markerContent(place) {
   element.innerHTML = `<span>${icons[place.category] || '•'}</span>`;
   return element;
 }
+function lastChanged(place) { return place.updated_at || place.created_at || null; }
+function isEdited(place) {
+  if (!place.updated_at || !place.created_at) return false;
+  return new Date(place.updated_at).getTime() > new Date(place.created_at).getTime();
+}
+function timeAgo(iso) {
+  if (!iso) return '';
+  const then = new Date(iso).getTime();
+  if (Number.isNaN(then)) return '';
+  const diff = Date.now() - then;
+  const min = 60000, hour = 60 * min, day = 24 * hour;
+  if (diff < 45000) return 'just now';
+  if (diff < hour) { const n = Math.max(1, Math.floor(diff / min)); return `${n} min ago`; }
+  if (diff < day) { const n = Math.floor(diff / hour); return `${n} hr${n > 1 ? 's' : ''} ago`; }
+  if (diff < 7 * day) { const n = Math.floor(diff / day); return `${n} day${n > 1 ? 's' : ''} ago`; }
+  return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+}
+function placeCard(place) {
+  const stamp = lastChanged(place);
+  const changed = stamp ? ` · ${isEdited(place) ? 'edited' : 'added'} ${timeAgo(stamp)}` : '';
+  return `<article class="place-card ${place.status}" data-id="${place.id}"><span class="place-icon">${place.photo ? `<img src="${escapeHtml(place.photo)}" alt="" loading="lazy" />` : icons[place.category] || '•'}</span><div><div class="place-name">${escapeHtml(place.name)}</div><div class="place-meta">${escapeHtml(place.category)} · ${place.status === 'visited' ? 'Been here' : 'Want to go'}${changed}</div></div><span class="place-status"><button class="card-edit" type="button" data-edit-id="${place.id}" title="Edit place" aria-label="Edit place">✎</button><i class="dot ${place.status}"></i></span>${place.note ? `<p class="place-note">${escapeHtml(place.note)}</p>` : ''}</article>`;
+}
+function markSeen() { try { localStorage.setItem('friends-site-last-seen', new Date().toISOString()); } catch {} }
+function seenTime() { const s = localStorage.getItem('friends-site-last-seen'); return s ? new Date(s).getTime() : 0; }
+function unseenCount() { const t = seenTime(); return places.filter((place) => { const c = lastChanged(place); return c && new Date(c).getTime() > t; }).length; }
+function renderBell() {
+  const bell = $('#notif-button');
+  if (!bell) return;
+  if (places.length && !localStorage.getItem('friends-site-last-seen')) markSeen();
+  const n = unseenCount();
+  bell.classList.toggle('has-unseen', n > 0);
+  bell.dataset.count = n > 9 ? '9+' : String(n);
+}
+function renderNotifications() {
+  const t = seenTime();
+  const feed = places.filter((place) => lastChanged(place)).sort((a, b) => new Date(lastChanged(b)).getTime() - new Date(lastChanged(a)).getTime()).slice(0, 25);
+  $('#notif-list').innerHTML = feed.length ? feed.map((place) => {
+    const isNew = new Date(lastChanged(place)).getTime() > t;
+    return `<button class="notif-row${isNew ? ' unseen' : ''}" type="button" data-focus-id="${place.id}"><span class="notif-icon">${icons[place.category] || '•'}</span><span class="notif-body"><span class="notif-name">${escapeHtml(place.name)}</span><span class="notif-meta">${isEdited(place) ? 'Edited' : 'Added'} · ${timeAgo(lastChanged(place))}</span></span>${isNew ? '<span class="notif-dot"></span>' : ''}</button>`;
+  }).join('') : '<p class="empty">No changes yet.<br />Added and edited places will show up here.</p>';
+}
 function renderCategoryChips() {
   const counts = new Map();
   places.forEach((place) => counts.set(place.category, (counts.get(place.category) || 0) + 1));
@@ -73,9 +114,10 @@ function render() {
     });
     mapMarkers.push(item);
   });
-  $('#places-list').innerHTML = visible.length ? visible.map((place) => `<article class="place-card ${place.status}" data-id="${place.id}"><span class="place-icon">${place.photo ? `<img src="${escapeHtml(place.photo)}" alt="" loading="lazy" />` : icons[place.category] || '•'}</span><div><div class="place-name">${escapeHtml(place.name)}</div><div class="place-meta">${escapeHtml(place.category)} · ${place.status === 'visited' ? 'Been here' : 'Want to go'}</div></div><span class="place-status"><button class="card-edit" type="button" data-edit-id="${place.id}" title="Edit place" aria-label="Edit place">✎</button><i class="dot ${place.status}"></i></span>${place.note ? `<p class="place-note">${escapeHtml(place.note)}</p>` : ''}</article>`).join('') : (term ? `<p class="empty">Nothing called “${escapeHtml($('#search').value.trim())}” on your map yet.</p><button class="empty-add" type="button" data-add-query>＋ Find and add “${escapeHtml($('#search').value.trim())}”</button>` : '<p class="empty">No places here yet.<br />Add your next little adventure.</p>');
+  $('#places-list').innerHTML = visible.length ? visible.map(placeCard).join('') : (term ? `<p class="empty">Nothing called “${escapeHtml($('#search').value.trim())}” on your map yet.</p><button class="empty-add" type="button" data-add-query>＋ Find and add “${escapeHtml($('#search').value.trim())}”</button>` : '<p class="empty">No places here yet.<br />Add your next little adventure.</p>');
   const visited = places.filter((place) => place.status === 'visited').length;
   $('#visited-count').textContent = visited; $('#wishlist-count').textContent = places.length - visited; $('#countries-count').textContent = places.length ? 1 : 0; $('#all-count').textContent = places.length; $('#been-count').textContent = visited; $('#want-count').textContent = places.length - visited;
+  renderBell();
 }
 async function loadPlaces() {
   if (!hasSupabase()) { places = stored('friends-site-places') || samplePlaces; localStorage.setItem('friends-site-places', JSON.stringify(places)); $('#setup-button').textContent = 'Set up sharing'; render(); return; }
@@ -87,7 +129,8 @@ async function loadPlaces() {
 }
 async function savePlace(place) {
   if (hasSupabase()) { const { data, error } = await supabaseClient.from('places').insert(place).select().single(); if (error) return alert(`Could not save place: ${error.message}`); places.unshift(data); }
-  else { places.unshift({ ...place, id: crypto.randomUUID() }); localStorage.setItem('friends-site-places', JSON.stringify(places)); }
+  else { const now = new Date().toISOString(); places.unshift({ ...place, id: crypto.randomUUID(), created_at: now, updated_at: now }); localStorage.setItem('friends-site-places', JSON.stringify(places)); }
+  markSeen();
   render();
 }
 async function updatePlace(id, patch) {
@@ -96,9 +139,11 @@ async function updatePlace(id, patch) {
     if (error) return alert(`Could not update place: ${error.message}`);
     places = places.map((item) => (String(item.id) === String(id) ? data : item));
   } else {
-    places = places.map((item) => (String(item.id) === String(id) ? { ...item, ...patch } : item));
+    const stamped = { ...patch, updated_at: new Date().toISOString() };
+    places = places.map((item) => (String(item.id) === String(id) ? { ...item, ...stamped } : item));
     localStorage.setItem('friends-site-places', JSON.stringify(places));
   }
+  markSeen();
   render();
 }
 async function deletePlace(id) {
@@ -380,6 +425,14 @@ $('#category-filters').addEventListener('click', (event) => {
 document.querySelectorAll('.filter').forEach((button) => button.addEventListener('click', () => { activeFilter = button.dataset.filter; document.querySelectorAll('.filter').forEach((item) => item.classList.toggle('active', item === button)); render(); }));
 $('#places-list').addEventListener('click', (event) => { if (event.target.closest('[data-add-query]')) { startAddFlow($('#search').value.trim()); return; } if (event.target.closest('[data-edit-id]')) return; const card = event.target.closest('.place-card'); const place = card && places.find((item) => String(item.id) === card.dataset.id); if (place && map) { map.setCenter({ lat: place.lat, lng: place.lng }); map.setZoom(16); } });
 $('#locate-me').addEventListener('click', () => { if (map) { map.setCenter(singapore); map.setZoom(12); } });
+$('#notif-button').addEventListener('click', () => { renderNotifications(); markSeen(); renderBell(); $('#notif-dialog').showModal(); });
+$('#notif-list').addEventListener('click', (event) => {
+  const row = event.target.closest('[data-focus-id]');
+  if (!row) return;
+  const place = places.find((item) => String(item.id) === row.dataset.focusId);
+  $('#notif-dialog').close();
+  if (place && map) { map.setCenter({ lat: place.lat, lng: place.lng }); map.setZoom(16); }
+});
 document.querySelectorAll('[data-close]').forEach((button) => button.addEventListener('click', () => button.closest('dialog').close()));
 $('#setup-button').addEventListener('click', async () => { if (!hasSupabase()) return $('#setup-dialog').showModal(); if (!currentUser) return $('#auth-dialog').showModal(); await supabaseClient.auth.signOut(); currentUser = null; loadPlaces(); });
 $('#setup-form').addEventListener('submit', async (event) => { event.preventDefault(); const form = new FormData(event.currentTarget); const config = { url: form.get('url').trim(), key: form.get('key').trim() }; localStorage.setItem('friends-site-supabase', JSON.stringify(config)); supabaseClient = window.supabase.createClient(config.url, config.key); $('#setup-dialog').close(); loadPlaces(); });

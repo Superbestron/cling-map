@@ -1,7 +1,7 @@
 const accountDomain = 'gmail.com'; // usernames become <username>@gmail.com Supabase accounts
 // These are safe to publish: the Google key must be restricted to this site's
 // URLs in Google Cloud Console, and the Supabase publishable key only grants
-// what the row-level security policies allow.
+// what the row-level security policies allow. (already restrited to this site)
 const embeddedConfig = {
   googleKey: 'AIzaSyCZbQraDRa3uCIFYQpq-LH-KLrnk1lG-WE',
   supabaseUrl: 'https://gscjbyhteaptrpauupvp.supabase.co',

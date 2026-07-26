@@ -84,13 +84,29 @@ function renderBell() {
   bell.classList.toggle('has-unseen', n > 0);
   bell.dataset.count = n > 9 ? '9+' : String(n);
 }
+function dayBucket(iso) {
+  const t = new Date(iso).getTime();
+  const now = new Date();
+  const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  if (t >= startToday) return 'Today';
+  if (t >= startToday - 86400000) return 'Yesterday';
+  if (t >= startToday - 7 * 86400000) return 'Earlier this week';
+  return 'Older';
+}
 function renderNotifications() {
   const t = seenTime();
-  const feed = places.filter((place) => lastChanged(place)).sort((a, b) => new Date(lastChanged(b)).getTime() - new Date(lastChanged(a)).getTime()).slice(0, 25);
-  $('#notif-list').innerHTML = feed.length ? feed.map((place) => {
-    const isNew = new Date(lastChanged(place)).getTime() > t;
-    return `<button class="notif-row${isNew ? ' unseen' : ''}" type="button" data-focus-id="${place.id}"><span class="notif-icon">${icons[place.category] || '•'}</span><span class="notif-body"><span class="notif-name">${escapeHtml(place.name)}</span><span class="notif-meta">${isEdited(place) ? 'Edited' : 'Added'} · ${timeAgo(lastChanged(place))}</span></span>${isNew ? '<span class="notif-dot"></span>' : ''}</button>`;
-  }).join('') : '<p class="empty">No changes yet.<br />Added and edited places will show up here.</p>';
+  const feed = places.filter((place) => lastChanged(place)).sort((a, b) => new Date(lastChanged(b)).getTime() - new Date(lastChanged(a)).getTime()).slice(0, 40);
+  if (!feed.length) { $('#notif-list').innerHTML = '<p class="empty">No changes yet.<br />Added and edited places will show up here.</p>'; return; }
+  let html = '';
+  let currentBucket = null;
+  feed.forEach((place) => {
+    const stamp = lastChanged(place);
+    const bucket = dayBucket(stamp);
+    if (bucket !== currentBucket) { currentBucket = bucket; html += `<p class="notif-group">${bucket}</p>`; }
+    const isNew = new Date(stamp).getTime() > t;
+    html += `<button class="notif-row${isNew ? ' unseen' : ''}" type="button" data-focus-id="${place.id}"><span class="notif-icon">${icons[place.category] || '•'}</span><span class="notif-body"><span class="notif-name">${escapeHtml(place.name)}</span><span class="notif-meta">${isEdited(place) ? 'Edited' : 'Added'} · ${timeAgo(stamp)}</span></span>${isNew ? '<span class="notif-dot"></span>' : ''}</button>`;
+  });
+  $('#notif-list').innerHTML = html;
 }
 function renderCategoryChips() {
   const counts = new Map();
@@ -425,7 +441,12 @@ $('#category-filters').addEventListener('click', (event) => {
 document.querySelectorAll('.filter').forEach((button) => button.addEventListener('click', () => { activeFilter = button.dataset.filter; document.querySelectorAll('.filter').forEach((item) => item.classList.toggle('active', item === button)); render(); }));
 $('#places-list').addEventListener('click', (event) => { if (event.target.closest('[data-add-query]')) { startAddFlow($('#search').value.trim()); return; } if (event.target.closest('[data-edit-id]')) return; const card = event.target.closest('.place-card'); const place = card && places.find((item) => String(item.id) === card.dataset.id); if (place && map) { map.setCenter({ lat: place.lat, lng: place.lng }); map.setZoom(16); if (isMobileView()) setMapView(true); } });
 $('#locate-me').addEventListener('click', () => { if (map) { map.setCenter(singapore); map.setZoom(12); } });
-$('#notif-button').addEventListener('click', () => { renderNotifications(); markSeen(); renderBell(); $('#notif-dialog').showModal(); });
+$('#notif-button').addEventListener('click', () => {
+  const dialog = $('#notif-dialog');
+  if (dialog.open) { dialog.close(); return; }
+  renderNotifications(); markSeen(); renderBell(); dialog.showModal();
+});
+$('#notif-dialog').addEventListener('click', (event) => { if (event.target === event.currentTarget) event.currentTarget.close(); });
 $('#notif-list').addEventListener('click', (event) => {
   const row = event.target.closest('[data-focus-id]');
   if (!row) return;

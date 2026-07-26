@@ -423,7 +423,7 @@ $('#category-filters').addEventListener('click', (event) => {
   render();
 });
 document.querySelectorAll('.filter').forEach((button) => button.addEventListener('click', () => { activeFilter = button.dataset.filter; document.querySelectorAll('.filter').forEach((item) => item.classList.toggle('active', item === button)); render(); }));
-$('#places-list').addEventListener('click', (event) => { if (event.target.closest('[data-add-query]')) { startAddFlow($('#search').value.trim()); return; } if (event.target.closest('[data-edit-id]')) return; const card = event.target.closest('.place-card'); const place = card && places.find((item) => String(item.id) === card.dataset.id); if (place && map) { map.setCenter({ lat: place.lat, lng: place.lng }); map.setZoom(16); } });
+$('#places-list').addEventListener('click', (event) => { if (event.target.closest('[data-add-query]')) { startAddFlow($('#search').value.trim()); return; } if (event.target.closest('[data-edit-id]')) return; const card = event.target.closest('.place-card'); const place = card && places.find((item) => String(item.id) === card.dataset.id); if (place && map) { map.setCenter({ lat: place.lat, lng: place.lng }); map.setZoom(16); if (isMobileView()) setMapView(true); } });
 $('#locate-me').addEventListener('click', () => { if (map) { map.setCenter(singapore); map.setZoom(12); } });
 $('#notif-button').addEventListener('click', () => { renderNotifications(); markSeen(); renderBell(); $('#notif-dialog').showModal(); });
 $('#notif-list').addEventListener('click', (event) => {
@@ -431,7 +431,17 @@ $('#notif-list').addEventListener('click', (event) => {
   if (!row) return;
   const place = places.find((item) => String(item.id) === row.dataset.focusId);
   $('#notif-dialog').close();
-  if (place && map) { map.setCenter({ lat: place.lat, lng: place.lng }); map.setZoom(16); }
+  if (place && map) { map.setCenter({ lat: place.lat, lng: place.lng }); map.setZoom(16); if (isMobileView()) setMapView(true); }
+});
+function isMobileView() { return window.matchMedia('(max-width: 720px)').matches; }
+function setMapView(showMap) {
+  document.querySelector('.app-shell').classList.toggle('show-map', showMap);
+  document.querySelectorAll('.view-toggle button').forEach((button) => button.classList.toggle('active', (button.dataset.view === 'map') === showMap));
+  if (showMap && map) { const center = map.getCenter(); if (google.maps.event) google.maps.event.trigger(map, 'resize'); if (center) map.setCenter(center); }
+}
+document.querySelector('.view-toggle').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-view]');
+  if (button) setMapView(button.dataset.view === 'map');
 });
 document.querySelectorAll('[data-close]').forEach((button) => button.addEventListener('click', () => button.closest('dialog').close()));
 $('#setup-button').addEventListener('click', async () => { if (!hasSupabase()) return $('#setup-dialog').showModal(); if (!currentUser) return $('#auth-dialog').showModal(); await supabaseClient.auth.signOut(); currentUser = null; loadPlaces(); });
